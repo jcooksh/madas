@@ -4,6 +4,8 @@ A fast, friendly way to find the PDFs on [madasmaths.com](https://madasmaths.com
 booklet, IYGB practice paper (with solutions and mark schemes) and Project Maths lesson,
 in one searchable place.
 
+**Live site: https://jcooksh.github.io/madas/**
+
 **Unofficial.** All materials are © Trifon Madas. Nothing is re-hosted: every button opens the
 file straight from madasmaths.com.
 
@@ -63,4 +65,5 @@ file size to detect placeholder PDFs.
 
 ## Hosting
 
-Any static host works. For GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / root**.
+Hosted on GitHub Pages from `main` / root, so every push to `main` redeploys the site.
+Any other static host works too.
