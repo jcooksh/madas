@@ -3,20 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>MadAs Finder · Search every MadAsMaths PDF</title>
-  <meta name="description" content="A fast, friendly way to find MadAsMaths booklets, IYGB practice papers, solutions and Project Maths lessons. Search with suggestions as you type and typo-tolerant matching.">
-  <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0b0e17" media="(prefers-color-scheme: dark)">
+  <title>MadAs Finder: search every MadAsMaths PDF</title>
+  <meta name="description" content="An unofficial index of madasmaths.com. Find MadAsMaths booklets, IYGB practice papers with solutions and mark schemes, and Project Maths lessons.">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-title" content="MadAs Finder">
   <meta name="format-detection" content="telephone=no">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/style.css?v=2">
+  <link rel="stylesheet" href="assets/style.css?v=3">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { var t = localStorage.getItem("madas:theme"); if (t) document.documentElement.setAttribute("data-theme", JSON.parse(t)); } catch (e) {}
@@ -29,9 +26,8 @@
     <div class="topbar-inner">
       <button class="icon-btn only-mobile" id="menuBtn" aria-label="Browse categories" aria-controls="sidebar" aria-expanded="false"></button>
       <a class="brand" href="./" data-nav="home" aria-label="MadAs Finder home">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <span class="brand-name">MadAs<span>Finder</span></span>
-        <span class="brand-pill">unofficial</span>
+        <span class="brand-name">MadAs Finder</span>
+        <span class="brand-note">unofficial</span>
       </a>
       <nav class="top-actions" aria-label="Site">
         <a class="top-link hide-mobile" href="?cat=mp1" data-nav="cat" data-cat="mp1">Practice papers</a>
@@ -45,9 +41,8 @@
 
   <section class="hero" id="hero">
     <div class="hero-inner">
-      <p class="eyebrow"><span class="dot"></span><span><b id="heroCount">1,712</b> files<span class="hide-xs"> from madasmaths.com</span>, all searchable</span></p>
-      <h1>Every MadAsMaths PDF, <br><span class="grad">one search away.</span></h1>
-      <p class="lede">Booklets, IYGB practice papers with solutions, and Project Maths lessons. Suggestions appear as you type, and spelling mistakes are fine.</p>
+      <h1>Find any MadAsMaths booklet or practice paper</h1>
+      <p class="lede">An index of the <span id="heroCount">1,712</span> files on madasmaths.com, with each paper’s solutions and mark scheme beside it. Search a topic or a paper code such as <code>fp1 c</code>. Misspellings still find the file.</p>
     </div>
   </section>
 
@@ -71,14 +66,14 @@
     <aside class="sidebar" id="sidebar" aria-label="Categories"></aside>
     <div class="scrim" id="scrim" hidden></div>
     <main class="content" id="view" tabindex="-1">
-      <div class="loading"><span class="spinner"></span> Loading catalogue…</div>
+      <p class="loading">Loading the catalogue…</p>
     </main>
   </div>
 
   <footer class="footer">
     <div class="footer-inner">
-      <p><strong>MadAs Finder</strong> is an unofficial index of <a href="https://madasmaths.com" target="_blank" rel="noopener">madasmaths.com</a>. All materials are © Trifon Madas and open straight from his site. Nothing is re-hosted here.</p>
-      <p class="muted">Project Maths presentations need a licence from the author for classroom teaching. Catalogue refreshed <span id="genDate"></span>. Spot a missing file? Re-run <code>scripts/crawl.py</code>.</p>
+      <p>MadAs Finder is an unofficial index of <a href="https://madasmaths.com" target="_blank" rel="noopener">madasmaths.com</a>. Every file is © Trifon Madas and opens from his site; nothing is copied here. Project Maths presentations need a licence from the author for classroom teaching.</p>
+      <p class="muted">Catalogue checked on <span id="genDate"></span><span id="footStats"></span></p>
     </div>
   </footer>
 
@@ -91,7 +86,7 @@
           <h2 id="drawerTitle"></h2>
         </div>
         <div class="drawer-actions">
-          <a class="btn btn-primary" id="drawerOpen" target="_blank" rel="noopener"><span data-icon="external"></span>Open</a>
+          <a class="btn btn-primary" id="drawerOpen" target="_blank" rel="noopener">Open in a new tab</a>
           <button class="icon-btn" data-action="close-preview" aria-label="Close preview"><span data-icon="x"></span></button>
         </div>
       </header>
@@ -104,8 +99,8 @@
 
   <noscript><p class="noscript">MadAs Finder needs JavaScript for search. You can still browse the original site at <a href="https://madasmaths.com">madasmaths.com</a>.</p></noscript>
 
-  <script src="data/catalog.js?v=1" defer></script>
+  <script src="data/catalog.js?v=2" defer></script>
   <script src="assets/search.js?v=1" defer></script>
-  <script src="assets/app.js?v=2" defer></script>
+  <script src="assets/app.js?v=3" defer></script>
 </body>
 </html>

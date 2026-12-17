@@ -26,12 +26,6 @@
     c3: "Core 3", c4: "Core 4", sp: "Special papers", spx: "Extension papers", m456: "Mechanics 4–6",
     mm1: "Uni year 1, sem 1", mm2: "Uni year 1, sem 2", mm3: "Uni year 2", mm4: "Uni year 2"
   };
-  var SEC_STYLE = {
-    booklets: { icon: "book", bg: "linear-gradient(135deg,#4f46e5,#6366f1)" },
-    papers: { icon: "paper", bg: "linear-gradient(135deg,#9333ea,#db2777)" },
-    project: { icon: "slides", bg: "linear-gradient(135deg,#ea580c,#f59e0b)" },
-    various: { icon: "folder", bg: "linear-gradient(135deg,#475569,#64748b)" }
-  };
   var POPULAR = [
     { label: "Integration by parts", q: "integration by parts" },
     { label: "MP1 papers", cat: "mp1" },
@@ -186,7 +180,7 @@
     closeSuggest();
     closeNav();
     render();
-    if (!opts.keepScroll) window.scrollTo({ top: 0 });
+    if (!opts.keepScroll && !patch.focus) window.scrollTo({ top: 0 });
   }
 
   /* ------------------------------------------------------------ search */
@@ -217,10 +211,10 @@
     if (c.s === "papers") return s.short + " › " + c.n;
     return s.short + (c.g && c.g !== c.n ? " › " + c.g : "") + " › " + c.n;
   }
-  function diffClass(t) { return t === "Standard" ? "d-standard" : t === "Hard" ? "d-hard" : t === "Very hard" ? "d-veryhard" : "pill-tag"; }
-  function ficon(ext) {
-    var glyph = ext === "ppt" ? "slides" : ext === "zip" ? "zip" : "file";
-    return '<div class="ficon ' + ext + '" aria-hidden="true"><span class="glyph">' + ic(glyph) + "</span><b>" + ext.toUpperCase() + "</b></div>";
+  var TYPE_NAME = { pdf: "PDF", ppt: "Slides", zip: "ZIP", doc: "Word", xls: "Excel" };
+  function fmtDate(iso) {
+    var d = new Date(iso + "T00:00:00");
+    return isNaN(d) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   }
   var FILE_DESC = {
     "Booklet": "Full booklet: questions with answers and worked solutions",
@@ -233,10 +227,10 @@
     var it = doc.item, key = keyOf(it), sm = small ? " sm" : "";
     return it.f.map(function (f, i) {
       var ext = extOf(f), label = esc(f[0]);
-      if (f[3] === 1) return '<span class="btn' + sm + ' disabled" title="Not published on MadAsMaths yet (the link is a ‘Coming soon’ placeholder)">' + label + " · soon</span>";
-      if (f[3] === 2) return '<span class="btn' + sm + ' disabled" title="Solutions are available on request from the author">' + label + " · on request</span>";
+      if (f[3] === 1) return '<span class="btn' + sm + ' disabled" title="MadAsMaths links a ‘Coming soon’ page here; the file isn’t published yet">' + label + " not published</span>";
+      if (f[3] === 2) return '<span class="btn' + sm + ' disabled" title="The author sends these on request">' + label + " on request</span>";
       var isFirstAvail = it.f.findIndex(function (x) { return !x[3]; }) === i;
-      var cls = isFirstAvail ? " btn-primary" : (/Solution|Mark/.test(f[0]) ? " btn-sol" : "");
+      var cls = isFirstAvail ? " btn-primary" : "";
       return '<a class="btn' + sm + cls + '" href="' + esc(fileUrl(f)) + '" target="_blank" rel="noopener" data-open="' + esc(key) +
         '" title="' + esc(FILE_DESC[f[0]] || "Open " + f[0]) + " (" + ext.toUpperCase() + (f[2] ? ", " + fmtSize(f[2]) : "") + ')">' + label + "</a>";
     }).join("");
@@ -248,40 +242,62 @@
   }
   function canPreview(doc) { return doc.item.f.some(function (f) { return !f[3] && /^(pdf|ppt)$/.test(extOf(f)); }); }
 
+  // Facts about a file in plain words: "PDF, 4.8 MB, standard".
+  function factsText(doc, opts) {
+    var it = doc.item, f0 = it.f[0], facts = [TYPE_NAME[doc.ext] || doc.ext.toUpperCase()];
+    if (f0[2] && !f0[3]) facts.push(fmtSize(f0[2]));
+    (it.tags || []).forEach(function (t) { facts.push(t.toLowerCase()); });
+    if (opts && opts.showDate && it.m) facts.push("updated " + fmtDate(it.m));
+    if (!doc.avail) facts.push("not published yet");
+    return facts.join(", ");
+  }
   function rowHTML(doc, ctx, opts) {
     opts = opts || {};
-    var it = doc.item, key = keyOf(it), f0 = it.f[0];
-    var tags = (it.tags || []).map(function (t) { return '<span class="pill ' + diffClass(t) + '">' + esc(t) + "</span>"; }).join("");
+    var it = doc.item, key = keyOf(it);
     var cats = it.c.slice(0, 2).map(function (cid) {
       return '<a href="?cat=' + cid + '" data-nav="cat" data-cat="' + cid + '">' + esc(crumbText(cid)) + "</a>";
-    }).join('<span class="sep">·</span>') + (it.c.length > 2 ? ' <span class="sep">+' + (it.c.length - 2) + "</span>" : "");
-    // Each meta item carries its own "·" (added in CSS), so a separator never dangles at the end of a wrapped line.
-    var meta = opts.hideCat ? "" : '<span class="mi crumb">' + cats + "</span>";
-    meta += '<span class="mi ext">' + doc.ext.toUpperCase() + "</span>";
-    if (f0[2] && !f0[3]) meta += '<span class="mi">' + fmtSize(f0[2]) + "</span>";
-    if (opts.showDate && it.m) meta += '<span class="mi">Updated ' + esc(it.m) + "</span>";
-    if (!doc.avail) meta += '<span class="pill pill-soon">' + ic("hourglass") + "Coming soon</span>";
-    var titleInner = highlight(it.t, ctx);
-    var title = '<button data-action="preview" data-key="' + esc(key) + '">' + titleInner + "</button>";
-    return '<article class="row' + (doc.avail ? "" : " unavail") + '" data-key="' + esc(key) + '">' + ficon(doc.ext) +
+    }).join("; ") + (it.c.length > 2 ? "; and " + (it.c.length - 2) + " more" : "");
+    var meta = (opts.hideCat ? "" : '<span class="crumb">' + cats + "</span>") + '<span class="facts">' + esc(factsText(doc, opts)) + "</span>";
+    var title = '<button data-action="preview" data-key="' + esc(key) + '">' + highlight(it.t, ctx) + "</button>";
+    return '<article class="row' + (doc.avail ? "" : " unavail") + '" data-key="' + esc(key) + '">' +
       '<div class="row-main"><h3 class="row-title">' + title + "</h3>" +
-      '<div class="row-meta">' + meta + (tags ? " " + tags : "") + "</div></div>" +
+      '<p class="row-meta">' + meta + "</p></div>" +
       '<div class="row-actions">' + fileBtns(doc) +
-      (canPreview(doc) ? '<button class="icon-btn hide-mobile" data-action="preview" data-key="' + esc(key) + '" aria-label="Preview" title="Preview">' + ic("eye") + "</button>" : "") +
+      (canPreview(doc) ? '<button class="icon-btn hide-mobile" data-action="preview" data-key="' + esc(key) + '" aria-label="Preview ' + esc(it.t) + '" title="Preview">' + ic("eye") + "</button>" : "") +
       "</div>" + starBtn(key) + "</article>";
   }
   function rowsHTML(docs, ctx, opts) { return '<div class="rows">' + docs.map(function (d) { return rowHTML(d, ctx, opts); }).join("") + "</div>"; }
 
   function paperHTML(doc) {
     var it = doc.item, key = keyOf(it);
-    var tags = (it.tags || []).map(function (t) { return '<span class="pill ' + diffClass(t) + '">' + esc(t) + "</span>"; }).join("");
-    if (!doc.avail) tags += '<span class="pill pill-soon">Coming soon</span>';
-    var actions = doc.avail ? fileBtns(doc, true) : '<span class="btn sm disabled" title="This paper isn\'t published on MadAsMaths yet">Not published yet</span>';
+    var facts = (it.tags || []).join(", ");
+    var actions = doc.avail ? fileBtns(doc, true) : '<span class="btn sm disabled">Not published yet</span>';
     return '<div class="paper' + (doc.avail ? "" : " unavail") + '" data-key="' + esc(key) + '">' +
-      '<div class="paper-letter">' + esc(it.l) + "</div>" +
-      '<div class="paper-info"><div class="paper-name"><button data-action="preview" data-key="' + esc(key) + '">' + esc(it.t) + "</button></div>" +
-      '<div class="paper-tags">' + tags + "</div></div>" +
+      '<span class="paper-letter" aria-hidden="true">' + esc(it.l) + "</span>" +
+      '<div class="paper-info"><h3 class="paper-name"><button data-action="preview" data-key="' + esc(key) + '">' + esc(it.t) + "</button></h3>" +
+      (facts ? '<p class="paper-facts">' + esc(facts) + "</p>" : "") + "</div>" +
       '<div class="paper-actions">' + actions + "</div>" + starBtn(key, true) + "</div>";
+  }
+
+  // The A–Z strip: one letter per paper in a module, published ones as links.
+  var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+  var lettersByCat = {};
+  function papersOf(cid) {
+    if (!lettersByCat[cid]) {
+      var m = {};
+      D.items.forEach(function (d) { if (d.item.l && d.cats.indexOf(cid) >= 0) m[d.item.l] = d; });
+      lettersByCat[cid] = m;
+    }
+    return lettersByCat[cid];
+  }
+  function stripHTML(c) {
+    var m = papersOf(c.id);
+    return '<ol class="strip" aria-label="' + esc(c.n) + ' papers A to Z">' + LETTERS.map(function (L) {
+      var d = m[L];
+      if (!d) return '<li><span class="gap" aria-hidden="true">' + L + "</span></li>";
+      if (!d.avail) return '<li><span class="unpub" title="' + esc(d.item.t) + ' is not published yet">' + L + '<span class="sr">, not published yet</span></span></li>';
+      return '<li><a href="?cat=' + c.id + '" data-nav="cat" data-cat="' + c.id + '" data-focus="' + esc(keyOf(d.item)) + '" title="' + esc(d.item.t) + '"><span class="sr">Paper </span>' + L + "</a></li>";
+    }).join("") + "</ol>";
   }
 
   /* ------------------------------------------------------------ sidebar */
@@ -289,22 +305,20 @@
   function renderSidebar() {
     var h = '<div class="side-head"><span>Browse</span><button class="icon-btn" data-action="close-nav" aria-label="Close menu">' + ic("x") + "</button></div>" +
       '<div class="nav-top">' +
-      '<a class="nav-link" href="./" data-nav="home">' + ic("home") + "Home</a>" +
-      '<a class="nav-link" href="?view=saved" data-nav="saved">' + ic("star") + 'Saved<span class="n" id="navSaved">' + (saved.size || "") + "</span></a></div>";
+      '<a class="nav-link" href="./" data-nav="home">Home</a>' +
+      '<a class="nav-link" href="?view=saved" data-nav="saved">Saved<span class="n" id="navSaved">' + (saved.size || "") + "</span></a></div>";
     CAT.sections.forEach(function (sec) {
       var cats = CAT.cats.filter(function (c) { return c.s === sec.id; });
-      var st = SEC_STYLE[sec.id];
       var total = cats.reduce(function (a, c) { return a + c.count; }, 0);
       h += '<details class="nav-sec" data-sec="' + sec.id + '"' + (sec.id === "booklets" || sec.id === "papers" ? " open" : "") + ">" +
-        '<summary><span class="sec-ico" style="background:' + st.bg + '">' + ic(st.icon) + "</span>" + esc(sec.name) +
-        '<span class="n muted" style="margin-left:auto;font-size:12px;font-weight:600">' + fmtNum(total) + "</span>" + ic("chev", "chev") + "</summary>";
+        "<summary>" + esc(sec.name) + '<span class="n">' + fmtNum(total) + "</span>" + ic("chev", "chev") + "</summary>";
       var groups = [];
       cats.forEach(function (c) { var g = groups.find(function (x) { return x.g === c.g; }); if (!g) groups.push(g = { g: c.g, cats: [] }); g.cats.push(c); });
       groups.forEach(function (g) {
         h += '<div class="nav-group">' + (g.g && !(g.cats.length === 1 && g.cats[0].n === g.g) ? '<div class="nav-group-title">' + esc(g.g) + "</div>" : "");
         if (sec.id === "papers") {
           h += '<div class="nav-papers">' + g.cats.map(function (c) {
-            return '<a class="nav-paper" href="?cat=' + c.id + '" data-nav="cat" data-cat="' + c.id + '" title="' + esc(c.full + " · " + c.avail + "/" + c.count + " available") + '">' + esc(c.n.replace("Methods ", "MM")) + "</a>";
+            return '<a class="nav-paper" href="?cat=' + c.id + '" data-nav="cat" data-cat="' + c.id + '" title="' + esc(c.full + ": " + c.avail + " of " + c.count + " published") + '">' + esc(c.n.replace("Methods ", "MM")) + "</a>";
           }).join("") + "</div>";
         } else {
           h += g.cats.map(function (c) {
@@ -352,9 +366,9 @@
     else if (mode === "cat") renderCat();
     else renderSearch();
     fillIcons(view);
-    document.title = (mode === "home" ? "MadAs Finder · Search every MadAsMaths PDF" :
-      mode === "saved" ? "Saved · MadAs Finder" :
-      mode === "cat" ? catById[state.cat].full + " · MadAs Finder" : "“" + state.q + "” · MadAs Finder");
+    document.title = (mode === "home" ? "MadAs Finder: search every MadAsMaths PDF" :
+      mode === "saved" ? "Saved – MadAs Finder" :
+      mode === "cat" ? catById[state.cat].full + " – MadAs Finder" : "“" + state.q + "” – MadAs Finder");
     if (state.focus) {
       var el = view.querySelector('[data-key="' + (window.CSS && CSS.escape ? CSS.escape(state.focus) : state.focus) + '"]');
       if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("flash"); }
@@ -366,65 +380,53 @@
     var h = "";
     var openedDocs = opened.map(function (k) { return itemByKey.get(k); }).filter(Boolean).slice(0, 5);
     if (openedDocs.length) {
-      h += '<div class="section-title"><div><h2>Pick up where you left off</h2><p>Files you opened recently.</p></div>' +
-        '<button class="link" data-action="clear-opened">Clear</button></div>' + rowsHTML(openedDocs, null);
+      h += '<section class="block"><div class="block-head"><h2>Recently opened</h2>' +
+        '<button class="link" data-action="clear-opened">Clear</button></div>' + rowsHTML(openedDocs, null) + "</section>";
     }
     if (saved.size) {
       var sv = Array.from(saved).map(function (k) { return itemByKey.get(k); }).filter(Boolean);
-      h += '<div class="section-title"><div><h2>Saved</h2><p>' + plural(sv.length, "file") + " you starred.</p></div>" +
-        (sv.length > 4 ? '<a href="?view=saved" data-nav="saved">View all ' + ic("arrow") + "</a>" : "") + "</div>" + rowsHTML(sv.slice(0, 4), null);
+      h += '<section class="block"><div class="block-head"><h2>Saved</h2>' +
+        (sv.length > 4 ? '<a href="?view=saved" data-nav="saved">All ' + sv.length + " saved files</a>" : "") + "</div>" + rowsHTML(sv.slice(0, 4), null) + "</section>";
     }
-    // tips
-    h += '<div class="section-title"><div><h2>Search like a pro</h2><p>The search box understands a lot.</p></div></div><div class="tips">' +
-      '<div class="tip"><span class="t-ico">' + ic("typo") + "</span><div><b>Typos are fine</b>Try <code data-q=\"intergration by prats\">intergration by prats</code> or <code data-q=\"hyperbollic\">hyperbollic</code>.</div></div>" +
-      '<div class="tip"><span class="t-ico">' + ic("bolt") + "</span><div><b>Jump to a paper</b>Type a module and letter: <code data-q=\"fp1 c\">fp1 c</code>, <code data-q=\"mp2 k solutions\">mp2 k solutions</code>.</div></div>" +
-      (isTouch()
-        ? '<div class="tip"><span class="t-ico">' + ic("star") + "</span><div><b>Save for later</b>Tap the star on any file and it stays in <a href=\"?view=saved\" data-nav=\"saved\">Saved</a> on this device.</div></div>"
-        : '<div class="tip"><span class="t-ico">' + ic("keyboard") + "</span><div><b>Keyboard first</b>Press <code data-action=\"focus\">/</code> anywhere, ↑ ↓ to pick a suggestion, Enter to open it.</div></div>") +
-      "</div>";
 
-    // papers
-    h += '<div class="section-title"><div><h2>IYGB practice papers</h2><p>Each module has papers A–Z. The bar shows how many are actually published (the rest are ‘coming soon’).</p></div></div>';
-    var pcats = CAT.cats.filter(function (c) { return c.s === "papers"; });
-    var groups = [];
-    pcats.forEach(function (c) { var g = groups.find(function (x) { return x.g === c.g; }); if (!g) groups.push(g = { g: c.g, cats: [] }); g.cats.push(c); });
-    groups.forEach(function (g) {
-      h += '<div class="series-group"><h3>' + esc(g.g) + '</h3><div class="series">' + g.cats.map(function (c) {
-        var pct = Math.round(100 * c.avail / c.count);
-        return '<a class="serie" href="?cat=' + c.id + '" data-nav="cat" data-cat="' + c.id + '"><b>' + esc(c.n) + "</b><span>" + esc(SUB[c.id] || "") + "</span>" +
-          '<span class="avail"><span class="bar"><i style="width:' + pct + '%"></i></span>' + c.avail + "/" + c.count + "</span></a>";
-      }).join("") + "</div></div>";
+    // practice papers: each module as its A–Z strip
+    h += '<section class="block"><div class="block-head"><h2>IYGB practice papers</h2></div>' +
+      '<p class="block-note">Papers A to Z for each module. Letters in grey are listed on MadAsMaths but not published yet.</p>';
+    groupsOf("papers").forEach(function (g) {
+      h += '<h3 class="group-title">' + esc(g.g) + '</h3><ul class="modules">' + g.cats.map(function (c) {
+        return '<li class="module"><div class="module-head"><a class="module-name" href="?cat=' + c.id + '" data-nav="cat" data-cat="' + c.id + '">' + esc(c.n) + "</a>" +
+          '<span class="module-count">' + c.avail + " of " + c.count + '</span><span class="module-sub">' + esc(SUB[c.id] || "") + "</span></div>" + stripHTML(c) + "</li>";
+      }).join("") + "</ul>";
     });
+    h += "</section>";
 
-    // booklets
-    h += '<div class="section-title"><div><h2>Maths booklets</h2><p>' + esc(secById.booklets.desc) + "</p></div></div>";
-    h += catCards("booklets", false);
+    h += '<section class="block"><div class="block-head"><h2>Maths booklets</h2></div><p class="block-note">' + esc(secById.booklets.desc) + "</p>" + linkList("booklets") + "</section>";
 
-    // recently updated
     var recent = D.items.filter(function (d) { return d.avail && d.item.m && d.section !== "papers"; })
       .sort(function (a, b) { return a.item.m < b.item.m ? 1 : a.item.m > b.item.m ? -1 : a.idx - b.idx; }).slice(0, 6);
-    h += '<div class="section-title"><div><h2>Recently updated booklets</h2><p>Latest changes on madasmaths.com.</p></div></div>' + rowsHTML(recent, null, { showDate: true });
+    h += '<section class="block"><div class="block-head"><h2>Booklets updated most recently</h2></div>' + rowsHTML(recent, null, { showDate: true }) + "</section>";
 
-    // project maths
-    h += '<div class="section-title"><div><h2>Project Maths</h2><p>' + esc(secById.project.desc) + "</p></div></div>";
-    h += catCards("project", true);
-
-    // stats
-    var nFiles = CAT.items.reduce(function (a, it) { return a + it.f.length; }, 0);
-    var nSoon = CAT.items.reduce(function (a, it) { return a + it.f.filter(function (f) { return f[3]; }).length; }, 0);
-    h += '<div class="section-title"><div><h2>What\'s in here</h2><p>Everything linked from madasmaths.com, checked ' + esc(CAT.generated) + ".</p></div></div>" +
-      '<div class="stats"><div class="stat"><b>' + fmtNum(CAT.items.length) + "</b><span>resources</span></div>" +
-      '<div class="stat"><b>' + fmtNum(nFiles) + "</b><span>files linked</span></div>" +
-      '<div class="stat"><b>' + fmtNum(CAT.cats.length) + "</b><span>categories</span></div>" +
-      '<div class="stat"><b>' + fmtNum(nSoon) + "</b><span>‘coming soon’ placeholders flagged</span></div></div>";
+    h += '<section class="block"><div class="block-head"><h2>Project Maths</h2></div><p class="block-note">' + esc(secById.project.desc) + "</p>" + linkList("project") + "</section>";
     view.innerHTML = h;
   }
 
-  function catCards(secId, compact) {
-    return '<div class="cards">' + CAT.cats.filter(function (c) { return c.s === secId; }).map(function (c) {
-      return '<a class="card' + (compact ? " compact" : "") + '" href="?cat=' + c.id + '" data-nav="cat" data-cat="' + c.id + '">' +
-        '<div class="card-top"><span class="card-kicker">' + esc(c.g && c.g !== c.n ? c.g : secById[c.s].short) + '</span><span class="card-n">' + c.count + "</span></div>" +
-        "<h3>" + esc(c.n) + "</h3>" + (compact ? "" : "<p>" + esc(c.d) + "</p>") + "</a>";
+  function groupsOf(secId) {
+    var groups = [];
+    CAT.cats.filter(function (c) { return c.s === secId; }).forEach(function (c) {
+      var g = groups.find(function (x) { return x.g === c.g; });
+      if (!g) groups.push(g = { g: c.g, cats: [] });
+      g.cats.push(c);
+    });
+    return groups;
+  }
+  // Categories as plain grouped link lists, with the number of files in each.
+  function linkList(secId) {
+    return '<div class="linklist">' + groupsOf(secId).map(function (g) {
+      var single = g.cats.length === 1 && g.cats[0].n === g.g;
+      var items = g.cats.map(function (c) {
+        return '<li><a href="?cat=' + c.id + '" data-nav="cat" data-cat="' + c.id + '">' + esc(c.n) + '</a> <span class="n">' + c.count + "</span></li>";
+      }).join("");
+      return '<div class="ll-group">' + (single ? "" : "<h3>" + esc(g.g) + "</h3>") + "<ul>" + items + "</ul></div>";
     }).join("") + "</div>";
   }
 
@@ -432,15 +434,15 @@
     var sec = secById[c.s];
     var unit = c.s === "papers" ? "paper" : c.s === "project" ? "presentation" : "booklet";
     if (c.id === "temporary") unit = "file";
-    var pct = Math.round(100 * c.avail / c.count);
     var h = '<header class="cat-head"><nav class="crumbs" aria-label="Breadcrumb"><a href="./" data-nav="home">Home</a>' + ic("chev") +
       "<span>" + esc(sec.name) + "</span>" + (c.g && c.g !== c.n ? ic("chev") + "<span>" + esc(c.g) + "</span>" : "") + "</nav>" +
       "<h1>" + esc(c.full) + "</h1><p>" + esc(c.d) + "</p>";
-    if (c.diffNote) h += '<div class="diff-key"><span class="pill d-standard">A–R Standard</span><span class="pill d-veryhard">S–T Very hard</span><span class="pill d-hard">U–Z Hard</span></div>';
-    h += '<div class="cat-meta"><span><strong>' + plural(c.count, unit) + "</strong></span>";
-    if (c.avail < c.count) h += '<span><span class="bar"><i style="width:' + pct + '%"></i></span> <strong>' + c.avail + "</strong> published · " + (c.count - c.avail) + " coming soon</span>";
-    h += '<a href="https://madasmaths.com/' + esc(c.page) + '" target="_blank" rel="noopener">Original page ' + ic("external") + "</a></div></header>";
-    return h;
+    var facts = plural(c.count, unit);
+    if (c.avail < c.count) facts += ", " + c.avail + " published";
+    if (c.diffNote) facts += ". A to R are standard, S and T very hard, U to Z hard";
+    h += '<p class="cat-meta">' + esc(facts) + '. <a href="https://madasmaths.com/' + esc(c.page) + '" target="_blank" rel="noopener">Open the MadAsMaths page</a></p>';
+    if (c.s === "papers" && papersOf(c.id).A) h += stripHTML(c);
+    return h + "</header>";
   }
 
   function renderCat() {
@@ -449,8 +451,7 @@
     var h = catHeader(c);
     if (c.s === "papers") {
       var nSoon = docs.filter(function (d) { return !d.avail; }).length;
-      if (nSoon) h += '<div class="toolbar"><span class="muted" style="font-size:13.5px">Tip: type <code>' + esc(c.id === "mm1" ? "mathmeth1" : c.id) +
-        ' c</code> in the search box to jump to a paper.</span><label class="toggle"><input type="checkbox" data-action="hide-soon"' + (hideSoonPapers ? " checked" : "") + "> Hide coming soon</label></div>";
+      if (nSoon) h += '<div class="toolbar"><label class="check"><input type="checkbox" data-action="hide-soon"' + (hideSoonPapers ? " checked" : "") + "> Hide the " + nSoon + " unpublished papers</label></div>";
       var show = hideSoonPapers ? docs.filter(function (d) { return d.avail; }) : docs;
       h += '<div class="papers">' + show.map(paperHTML).join("") + "</div>";
     } else {
@@ -462,15 +463,15 @@
   function renderSaved() {
     var docs = Array.from(saved).map(function (k) { return itemByKey.get(k); }).filter(Boolean);
     var h = '<header class="cat-head"><nav class="crumbs"><a href="./" data-nav="home">Home</a>' + ic("chev") + "<span>Saved</span></nav>" +
-      "<h1>Saved files</h1><p>Star any file to keep it here. Saved files live in this browser only.</p>" +
-      (docs.length ? '<div class="cat-meta"><strong>' + plural(docs.length, "file") + '</strong><button class="btn sm btn-ghost" data-action="clear-saved">Clear all</button></div>' : "") + "</header>";
-    if (!docs.length) h += emptyHTML("star", "Nothing saved yet", "Tap the star next to any file to save it here for quick access.");
+      "<h1>Saved files</h1><p>Files you starred. They’re kept in this browser only.</p>" +
+      (docs.length ? '<p class="cat-meta">' + plural(docs.length, "file") + ' <button class="link" data-action="clear-saved">Remove all</button></p>' : "") + "</header>";
+    if (!docs.length) h += emptyHTML("Nothing saved yet", "Tap the star next to a file to keep it here.");
     else h += rowsHTML(docs, null);
     view.innerHTML = h;
   }
 
-  function emptyHTML(icon, title, text, extra) {
-    return '<div class="empty"><span class="big">' + ic(icon) + "</span><h3>" + esc(title) + "</h3><p>" + text + "</p>" + (extra || "") + "</div>";
+  function emptyHTML(title, text, extra) {
+    return '<div class="empty"><h3>' + esc(title) + "</h3><p>" + text + "</p>" + (extra || "") + "</div>";
   }
 
   function renderSearch() {
@@ -502,14 +503,14 @@
         segBtn("type", "pdf", "PDF", typeCount.pdf || 0) + segBtn("type", "ppt", "Slides", typeCount.ppt || 0) + "</div></div>";
     }
     h += "</div>";
-    if (r.relaxed && final.length) h += '<div class="notice info">' + ic("info") + "<div>No file matches every word, so these are the closest matches.</div></div>";
-    if (!state.showAll && !tgt && soon) h += '<div class="notice">' + ic("hourglass") + "<div>" + plural(soon, "‘coming soon’ file") +
-      " hidden (MadAsMaths links them, but they aren't published yet). <button class=\"btn sm btn-ghost\" data-action=\"show-all\">Show them</button></div></div>";
+    if (r.relaxed && final.length) h += '<p class="notice">No file matches every word, so these are the closest matches.</p>';
+    if (!state.showAll && !tgt && soon) h += '<p class="notice">' + plural(soon, "unpublished file") +
+      " not shown. MadAsMaths lists them, but they aren’t online yet. <button class=\"link\" data-action=\"show-all\">Show them</button></p>";
 
     if (!final.length) {
       var chips = '<div class="chips">' + POPULAR.slice(0, 6).map(chipHTML).join("") + "</div>" +
-        '<p style="margin-top:16px"><a href="https://www.google.com/search?q=' + encodeURIComponent("site:madasmaths.com " + state.q) + '" target="_blank" rel="noopener">Search madasmaths.com on Google ' + ic("external") + "</a></p>";
-      h += emptyHTML("search", "Nothing found", "Try fewer or different words" + (scoped ? ", or search all categories" : "") + ". Here are some popular searches:", chips);
+        '<p><a href="https://www.google.com/search?q=' + encodeURIComponent("site:madasmaths.com " + state.q) + '" target="_blank" rel="noopener">Search madasmaths.com with Google</a></p>';
+      h += emptyHTML("No files match “" + state.q + "”", "Try fewer or different words" + (scoped ? ", or search every category" : "") + ". Or try one of these:", chips);
     } else {
       h += rowsHTML(final.slice(0, state.limit).map(function (x) { return x.doc; }), ctx);
       if (final.length > state.limit) h += '<div class="more"><button class="btn" data-action="more">Show ' + Math.min(40, final.length - state.limit) + " more of " + fmtNum(final.length - state.limit) + "</button></div>";
@@ -521,8 +522,8 @@
     return '<button data-action="filter" data-kind="' + kind + '" data-val="' + val + '" aria-pressed="' + on + '"' + (!n && !on ? " disabled" : "") + ">" + label + ' <span class="n">' + fmtNum(n) + "</span></button>";
   }
   function chipHTML(p) {
-    return p.cat ? '<a class="chip" href="?cat=' + p.cat + '" data-nav="cat" data-cat="' + p.cat + '">' + ic("paper") + esc(p.label) + "</a>"
-      : '<button class="chip" data-q="' + esc(p.q) + '">' + ic("search") + esc(p.label) + "</button>";
+    return p.cat ? '<a class="chip" href="?cat=' + p.cat + '" data-nav="cat" data-cat="' + p.cat + '">' + esc(p.label) + "</a>"
+      : '<button class="chip" data-q="' + esc(p.q) + '">' + esc(p.label) + "</button>";
   }
 
   /* ------------------------------------------------------------ search box & suggestions */
@@ -569,15 +570,15 @@
         h += '<div class="sg-head">Recent searches<button data-action="clear-recent">Clear</button></div>';
         recentQ.slice(0, 5).forEach(function (rq) {
           h += '<div class="sg-recent">' + opt({ type: "query", q: rq }, '<button class="sg-item" id="%ID%" role="option" data-opt>' +
-            '<span class="sg-ico">' + ic("history") + '</span><span class="sg-text"><span class="sg-title">' + esc(rq) + "</span></span>" + '<span class="sg-enter">' + ic("enter") + "</span></button>") +
+            '<span class="sg-text"><span class="sg-title">' + esc(rq) + "</span></span>" + '<span class="sg-enter">' + ic("enter") + "</span></button>") +
             '<button class="sg-x" data-action="forget" data-q="' + esc(rq) + '" aria-label="Remove ' + esc(rq) + ' from recent searches">' + ic("x") + "</button></div>";
         });
       }
       h += '<div class="sg-head">Popular</div>';
       POPULAR.slice(0, recentQ.length ? 6 : 8).forEach(function (p) {
         h += opt(p.cat ? { type: "cat", cat: p.cat } : { type: "query", q: p.q }, '<button class="sg-item" id="%ID%" role="option" data-opt>' +
-          '<span class="sg-ico">' + ic(p.cat ? "paper" : "trend") + '</span><span class="sg-text"><span class="sg-title">' + esc(p.label) + "</span>" +
-          (p.cat ? '<span class="sg-sub">' + esc(catById[p.cat].full) + " · " + catById[p.cat].avail + " published</span>" : "") + "</span>" +
+          '<span class="sg-text"><span class="sg-title">' + esc(p.label) + "</span>" +
+          (p.cat ? '<span class="sg-sub">' + esc(catById[p.cat].full) + ", " + catById[p.cat].avail + " published</span>" : "") + "</span>" +
           '<span class="sg-enter">' + ic("enter") + "</span></button>");
       });
     } else {
@@ -589,14 +590,14 @@
       if (state.cat) items = items.filter(function (x) { return x.doc.cats.indexOf(state.cat) >= 0; });
       var cats = c.relaxed || state.cat ? [] : c.results.filter(function (x) { return x.score >= 2.6; }).slice(0, 3);
       if (tgt) cats = cats.slice(0, 1);
-      if (r.corrected) h += '<div class="sg-dym">' + ic("wand") + "<span>Showing results for <strong>" + esc(r.corrected) + "</strong></span></div>";
+      if (r.corrected) h += '<div class="sg-dym">Showing results for <strong>' + esc(r.corrected) + "</strong></div>";
       if (cats.length) {
         h += '<div class="sg-head">Categories</div>';
         cats.forEach(function (x) {
-          var cc = x.doc.cat, st = SEC_STYLE[cc.s];
+          var cc = x.doc.cat;
           h += opt({ type: "cat", cat: cc.id }, '<button class="sg-item" id="%ID%" role="option" data-opt>' +
-            '<span class="sg-ico" style="background:' + st.bg + ';color:#fff">' + ic(st.icon) + '</span><span class="sg-text"><span class="sg-title">' + highlight(cc.full, hlCtx(c, q)) + "</span>" +
-            '<span class="sg-sub">' + esc(secById[cc.s].name) + " · " + plural(cc.count, cc.s === "papers" ? "paper" : "file") + (cc.avail < cc.count ? " (" + cc.avail + " published)" : "") + "</span></span>" +
+            '<span class="sg-text"><span class="sg-title">' + highlight(cc.full, hlCtx(c, q)) + "</span>" +
+            '<span class="sg-sub">' + esc(secById[cc.s].name) + ", " + plural(cc.count, cc.s === "papers" ? "paper" : "file") + (cc.avail < cc.count ? " (" + cc.avail + " published)" : "") + "</span></span>" +
             '<span class="sg-enter">' + ic("enter") + "</span></button>");
         });
       }
@@ -606,21 +607,20 @@
         top.forEach(function (x) {
           var d = x.doc, it = d.item, key = keyOf(it);
           var files = it.f.filter(function (f) { return !f[3]; }).slice(0, 3).map(function (f, i) {
-            return '<a class="sg-file' + (/Solution|Mark/.test(f[0]) ? " sol" : "") + '" href="' + esc(fileUrl(f)) + '" target="_blank" rel="noopener" data-open="' + esc(key) + '" tabindex="-1">' + esc(f[0]) + "</a>";
+            return '<a class="sg-file" href="' + esc(fileUrl(f)) + '" target="_blank" rel="noopener" data-open="' + esc(key) + '" tabindex="-1">' + esc(f[0]) + "</a>";
           }).join("");
           h += opt({ type: "item", key: key }, '<div class="sg-item" id="%ID%" role="option" data-opt>' +
-            '<span class="sg-ico">' + ic(d.ext === "ppt" ? "slides" : d.kind === "paper" ? "paper" : d.ext === "zip" ? "zip" : "file") + "</span>" +
             '<span class="sg-text"><span class="sg-title">' + highlight(it.t, ctx) + "</span>" +
-            '<span class="sg-sub">' + esc(crumbText(it.c[0])) + " · " + d.ext.toUpperCase() + (d.avail ? "" : " · coming soon") + "</span></span>" +
+            '<span class="sg-sub">' + esc(crumbText(it.c[0])) + ", " + (TYPE_NAME[d.ext] || d.ext.toUpperCase()) + (d.avail ? "" : ", not published yet") + "</span></span>" +
             '<span class="sg-files">' + files + "</span></div>");
         });
       }
       var total = items.length;
       if (!top.length && !cats.length) {
-        h += '<div class="sg-empty">No matches for “' + esc(q) + "”. Try a different word, or check the spelling.</div>";
+        h += '<div class="sg-empty">Nothing matches “' + esc(q) + "”. Try another word for the topic.</div>";
       }
-      h += '<div class="sg-foot">' + (total ? opt({ type: "all" }, '<button class="sg-all" id="%ID%" role="option" data-opt>See all ' + plural(total, "result") + " for “" + esc(q) + "” " + "</button>") : "<span></span>") +
-        '<span class="hide-mobile"><kbd>↑</kbd> <kbd>↓</kbd> to move · <kbd>Enter</kbd> to open</span></div>';
+      h += '<div class="sg-foot">' + (total ? opt({ type: "all" }, '<button class="sg-all" id="%ID%" role="option" data-opt>All ' + plural(total, "result") + " for “" + esc(q) + "”</button>") : "<span></span>") +
+        '<span class="hide-mobile"><kbd>↑</kbd> <kbd>↓</kbd> to choose, <kbd>Enter</kbd> to open</span></div>';
     }
     suggest.innerHTML = h;
     active = -1;
@@ -778,8 +778,8 @@
     var it = doc.item;
     drawerTabs.innerHTML = it.f.length > 1 ? it.f.map(function (f, i) {
       return '<button role="tab" data-tab="' + i + '"' + (f[3] ? " disabled title=\"" + (f[3] === 2 ? "Available on request from the author" : "Not published yet") + '"' : "") + ">" +
-        esc(f[0]) + (f[3] ? " · " + (f[3] === 2 ? "on request" : "soon") : f[2] ? ' <span class="muted">' + fmtSize(f[2]) + "</span>" : "") + "</button>";
-    }).join("") + '<button class="btn sm btn-ghost" data-action="copy" style="margin-left:auto">' + ic("link") + "Copy link</button>" : "";
+        esc(f[0]) + (f[3] ? " " + (f[3] === 2 ? "on request" : "not published") : f[2] ? ' <span class="muted">' + fmtSize(f[2]) + "</span>" : "") + "</button>";
+    }).join("") + '<button class="btn sm btn-ghost" data-action="copy">Copy link</button>' : "";
     drawer.hidden = false;
     document.body.style.overflow = "hidden";
     showFile(fi);
@@ -851,7 +851,7 @@
       var kind = nav.getAttribute("data-nav");
       if (kind === "home") go({ q: "", cat: null });
       else if (kind === "saved") go({ view: "saved", q: "", cat: null });
-      else if (kind === "cat") go({ cat: nav.getAttribute("data-cat"), q: "" });
+      else if (kind === "cat") go({ cat: nav.getAttribute("data-cat"), q: "", focus: nav.getAttribute("data-focus") || null });
       return;
     }
     var openA = t.closest("a[data-open]");
@@ -877,7 +877,7 @@
   });
   function toggleSave(key) {
     if (saved.has(key)) { saved.delete(key); toast("Removed from saved"); }
-    else { saved.add(key); toast("Saved ★"); }
+    else { saved.add(key); toast("Saved"); }
     store.set("saved", Array.from(saved));
     document.querySelectorAll('.star-btn[data-key="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"]').forEach(function (b) {
       var on = saved.has(key);
@@ -920,7 +920,7 @@
     themeBtn.innerHTML = ic(isDark() ? "sun" : "moon");
     themeBtn.setAttribute("aria-label", isDark() ? "Switch to light mode" : "Switch to dark mode");
     // Match the browser's toolbar to the page background.
-    document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = isDark() ? "#0b0e17" : "#f6f7fb"; });
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = isDark() ? "#0b0b0b" : "#ffffff"; });
   }
   themeBtn.addEventListener("click", function () {
     var next = isDark() ? "light" : "dark";
@@ -973,13 +973,14 @@
   /* ------------------------------------------------------------ boot */
   menuBtn.innerHTML = ic("menu");
   clearBtn.innerHTML = ic("x");
-  $(".brand-mark").innerHTML = ic("sigma");
   fillIcons(document);
   syncTheme();
   var nFiles = CAT.items.reduce(function (a, it) { return a + it.f.filter(function (f) { return !f[3]; }).length; }, 0);
   $("#heroCount").textContent = fmtNum(nFiles);
-  $("#genDate").textContent = CAT.generated;
-  $("#quick").innerHTML = '<span class="quick-label">Popular:</span>' + POPULAR.map(chipHTML).join("");
+  $("#genDate").textContent = fmtDate(CAT.generated);
+  var nLinked = CAT.items.reduce(function (a, it) { return a + it.f.length; }, 0);
+  $("#footStats").textContent = ". It holds " + fmtNum(nLinked) + " links, of which " + fmtNum(nFiles) + " open a file; the rest go to ‘Coming soon’ or ‘Solutions on request’ pages.";
+  $("#quick").innerHTML = POPULAR.map(chipHTML).join("");
   renderSidebar();
   readURL();
   if (state.q) input.value = state.q;
