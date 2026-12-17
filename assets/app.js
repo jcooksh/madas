@@ -52,6 +52,16 @@
     "Typos are fine: “hyperbollic funtions”",
     "Try “mp2 k solutions”"
   ];
+  // Phones have about half the width, so the rotating hints are shorter there.
+  var PLACEHOLDERS_SHORT = [
+    "Search topics, papers…",
+    "Try “integration by parts”",
+    "Try “fp1 c”",
+    "Try “laplace transforms”",
+    "Typos are fine: “hyperbollic”",
+    "Try “mp2 k solutions”"
+  ];
+  function placeholders() { return isNarrow() ? PLACEHOLDERS_SHORT : PLACEHOLDERS; }
 
   /* ------------------------------------------------------------ icons */
   var ICONS = {
@@ -130,6 +140,8 @@
   var recentQ = store.get("recent", []);
   var opened = store.get("opened", []).filter(function (k) { return itemByKey.has(k); });
   var hideSoonPapers = store.get("hideSoon", true);
+  var navPushed = false;  // the phone menu added a history entry that Back should consume
+  var ignorePop = false;  // skip the popstate caused by our own history.back()
 
   function readURL() {
     var p = new URLSearchParams(location.search);
@@ -160,8 +172,15 @@
   }
   function go(patch, opts) {
     opts = opts || {};
+    // Navigating from the phone menu: reuse the history entry the menu added, so Back doesn't land on a duplicate page.
+    var fromNav = navPushed;
+    if (fromNav) { navPushed = false; hideNav(); }
     Object.assign(state, { sec: "all", type: "all", showAll: false, view: "", limit: 40, focus: null }, patch);
-    writeURL(opts.push !== false);
+    if (fromNav) {
+      var u = urlFor(state);
+      if (u === location.pathname + location.search) popSilently();
+      else history.replaceState(null, "", u);
+    } else writeURL(opts.push !== false);
     input.value = state.q;
     syncClear();
     closeSuggest();
@@ -236,10 +255,11 @@
     var cats = it.c.slice(0, 2).map(function (cid) {
       return '<a href="?cat=' + cid + '" data-nav="cat" data-cat="' + cid + '">' + esc(crumbText(cid)) + "</a>";
     }).join('<span class="sep">·</span>') + (it.c.length > 2 ? ' <span class="sep">+' + (it.c.length - 2) + "</span>" : "");
-    var meta = opts.hideCat ? "" : '<span class="crumb">' + cats + '</span><span class="sep">·</span>';
-    meta += '<span class="ext">' + doc.ext.toUpperCase() + "</span>";
-    if (f0[2] && !f0[3]) meta += '<span class="sep">·</span><span>' + fmtSize(f0[2]) + "</span>";
-    if (opts.showDate && it.m) meta += '<span class="sep">·</span><span>Updated ' + esc(it.m) + "</span>";
+    // Each meta item carries its own "·" (added in CSS), so a separator never dangles at the end of a wrapped line.
+    var meta = opts.hideCat ? "" : '<span class="mi crumb">' + cats + "</span>";
+    meta += '<span class="mi ext">' + doc.ext.toUpperCase() + "</span>";
+    if (f0[2] && !f0[3]) meta += '<span class="mi">' + fmtSize(f0[2]) + "</span>";
+    if (opts.showDate && it.m) meta += '<span class="mi">Updated ' + esc(it.m) + "</span>";
     if (!doc.avail) meta += '<span class="pill pill-soon">' + ic("hourglass") + "Coming soon</span>";
     var titleInner = highlight(it.t, ctx);
     var title = '<button data-action="preview" data-key="' + esc(key) + '">' + titleInner + "</button>";
@@ -248,7 +268,7 @@
       '<div class="row-meta">' + meta + (tags ? " " + tags : "") + "</div></div>" +
       '<div class="row-actions">' + fileBtns(doc) +
       (canPreview(doc) ? '<button class="icon-btn hide-mobile" data-action="preview" data-key="' + esc(key) + '" aria-label="Preview" title="Preview">' + ic("eye") + "</button>" : "") +
-      starBtn(key) + "</div></article>";
+      "</div>" + starBtn(key) + "</article>";
   }
   function rowsHTML(docs, ctx, opts) { return '<div class="rows">' + docs.map(function (d) { return rowHTML(d, ctx, opts); }).join("") + "</div>"; }
 
@@ -261,13 +281,14 @@
       '<div class="paper-letter">' + esc(it.l) + "</div>" +
       '<div class="paper-info"><div class="paper-name"><button data-action="preview" data-key="' + esc(key) + '">' + esc(it.t) + "</button></div>" +
       '<div class="paper-tags">' + tags + "</div></div>" +
-      '<div class="paper-actions">' + actions + starBtn(key, true) + "</div></div>";
+      '<div class="paper-actions">' + actions + "</div>" + starBtn(key, true) + "</div>";
   }
 
   /* ------------------------------------------------------------ sidebar */
   var sidebar = $("#sidebar");
   function renderSidebar() {
-    var h = '<div class="nav-top">' +
+    var h = '<div class="side-head"><span>Browse</span><button class="icon-btn" data-action="close-nav" aria-label="Close menu">' + ic("x") + "</button></div>" +
+      '<div class="nav-top">' +
       '<a class="nav-link" href="./" data-nav="home">' + ic("home") + "Home</a>" +
       '<a class="nav-link" href="?view=saved" data-nav="saved">' + ic("star") + 'Saved<span class="n" id="navSaved">' + (saved.size || "") + "</span></a></div>";
     CAT.sections.forEach(function (sec) {
@@ -357,7 +378,10 @@
     h += '<div class="section-title"><div><h2>Search like a pro</h2><p>The search box understands a lot.</p></div></div><div class="tips">' +
       '<div class="tip"><span class="t-ico">' + ic("typo") + "</span><div><b>Typos are fine</b>Try <code data-q=\"intergration by prats\">intergration by prats</code> or <code data-q=\"hyperbollic\">hyperbollic</code>.</div></div>" +
       '<div class="tip"><span class="t-ico">' + ic("bolt") + "</span><div><b>Jump to a paper</b>Type a module and letter: <code data-q=\"fp1 c\">fp1 c</code>, <code data-q=\"mp2 k solutions\">mp2 k solutions</code>.</div></div>" +
-      '<div class="tip"><span class="t-ico">' + ic("keyboard") + "</span><div><b>Keyboard first</b>Press <code data-action=\"focus\">/</code> anywhere, ↑ ↓ to pick a suggestion, Enter to open it.</div></div></div>";
+      (isTouch()
+        ? '<div class="tip"><span class="t-ico">' + ic("star") + "</span><div><b>Save for later</b>Tap the star on any file and it stays in <a href=\"?view=saved\" data-nav=\"saved\">Saved</a> on this device.</div></div>"
+        : '<div class="tip"><span class="t-ico">' + ic("keyboard") + "</span><div><b>Keyboard first</b>Press <code data-action=\"focus\">/</code> anywhere, ↑ ↓ to pick a suggestion, Enter to open it.</div></div>") +
+      "</div>";
 
     // papers
     h += '<div class="section-title"><div><h2>IYGB practice papers</h2><p>Each module has papers A–Z. The bar shows how many are actually published (the rest are ‘coming soon’).</p></div></div>';
@@ -399,7 +423,7 @@
   function catCards(secId, compact) {
     return '<div class="cards">' + CAT.cats.filter(function (c) { return c.s === secId; }).map(function (c) {
       return '<a class="card' + (compact ? " compact" : "") + '" href="?cat=' + c.id + '" data-nav="cat" data-cat="' + c.id + '">' +
-        '<div class="card-top"><span class="card-kicker">' + esc(c.g || secById[c.s].short) + '</span><span class="card-n">' + c.count + "</span></div>" +
+        '<div class="card-top"><span class="card-kicker">' + esc(c.g && c.g !== c.n ? c.g : secById[c.s].short) + '</span><span class="card-n">' + c.count + "</span></div>" +
         "<h3>" + esc(c.n) + "</h3>" + (compact ? "" : "<p>" + esc(c.d) + "</p>") + "</a>";
     }).join("") + "</div>";
   }
@@ -510,17 +534,30 @@
     if (state.cat && currentMode() !== "saved") {
       scopeEl.hidden = false;
       scopeEl.innerHTML = '<span title="Searching within ' + esc(catById[state.cat].full) + '">in ' + esc(catById[state.cat].n) + '</span><button data-action="unscope" aria-label="Search everywhere instead">' + ic("x") + "</button>";
-      input.placeholder = "Search " + catById[state.cat].full + "…";
+      input.placeholder = "Search " + (isNarrow() ? catById[state.cat].n : catById[state.cat].full) + "…";
     } else {
       scopeEl.hidden = true;
-      input.placeholder = PLACEHOLDERS[0];
+      input.placeholder = placeholders()[0];
     }
   }
 
-  function openSuggest() { suggest.hidden = false; input.setAttribute("aria-expanded", "true"); }
+  function openSuggest() { suggest.hidden = false; input.setAttribute("aria-expanded", "true"); fitSuggest(); }
   function closeSuggest() {
     suggest.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant");
     active = -1;
+  }
+  // On phones, keep the dropdown inside the part of the screen the on-screen keyboard leaves visible.
+  function fitSuggest() {
+    if (suggest.hidden) return;
+    if (!isNarrow() && !isTouch()) { suggest.style.maxHeight = ""; return; }
+    var vv = window.visualViewport;
+    var bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    var room = Math.floor(bottom - suggest.getBoundingClientRect().top - 10);
+    suggest.style.maxHeight = Math.max(160, room) + "px";
+  }
+  if (window.visualViewport) {
+    visualViewport.addEventListener("resize", fitSuggest);
+    visualViewport.addEventListener("scroll", fitSuggest);
   }
 
   function buildSuggest() {
@@ -647,12 +684,17 @@
       }, 140);
     }
   });
+  input.addEventListener("blur", function () { document.documentElement.classList.remove("q-focus"); });
   input.addEventListener("focus", function () {
+    // The search box is sticky; this stops the browser scrolling the page when it brings the caret into view.
+    document.documentElement.classList.add("q-focus");
     buildSuggest();
     // On phones, slide the hero away so the suggestions have room above the keyboard.
-    if (isNarrow() && currentMode() === "home") {
-      var hero = $("#hero");
-      if (window.scrollY < hero.offsetHeight) window.scrollTo({ top: hero.offsetHeight, behavior: "smooth" });
+    if ((isNarrow() || isTouch()) && currentMode() === "home") {
+      // Scroll until the search bar reaches its pinned position (works whether or not the top bar is pinned too).
+      var hero = $("#hero"), band = $("#searchband");
+      var pinAt = hero.offsetTop + hero.offsetHeight - (parseFloat(getComputedStyle(band).top) || 0);
+      if (window.scrollY < pinAt - 1) window.scrollTo({ top: pinAt, behavior: "smooth" });
     }
   });
   input.addEventListener("keydown", function (e) {
@@ -705,8 +747,9 @@
   var phI = 0;
   setInterval(function () {
     if (document.activeElement === input || input.value || state.cat) return;
-    phI = (phI + 1) % PLACEHOLDERS.length;
-    input.placeholder = PLACEHOLDERS[phI];
+    var list = placeholders();
+    phI = (phI + 1) % list.length;
+    input.placeholder = list[phI];
   }, 3200);
 
   /* ------------------------------------------------------------ preview drawer */
@@ -825,6 +868,7 @@
     else if (act === "show-all") { state.showAll = true; writeURL(false); render(); }
     else if (act === "unscope") unscope();
     else if (act === "focus") { input.focus(); }
+    else if (act === "close-nav") closeNav();
     else if (act === "clear-opened") { opened = []; store.set("opened", opened); render(); }
     else if (act === "clear-saved") { if (confirm("Remove all saved files?")) { saved.clear(); store.set("saved", []); render(); } }
   });
@@ -854,8 +898,17 @@
       input.focus(); input.select();
     }
   });
-  window.addEventListener("popstate", function () { readURL(); input.value = state.q; syncClear(); closeSuggest(); closePreview(); render(); });
-  window.addEventListener("scroll", function () { document.body.classList.toggle("scrolled", window.scrollY > 120); }, { passive: true });
+  window.addEventListener("popstate", function () {
+    if (ignorePop) { ignorePop = false; return; }
+    // Back button while the phone menu is open just closes the menu.
+    if (navPushed) { navPushed = false; hideNav(); return; }
+    hideNav();
+    readURL(); input.value = state.q; syncClear(); closeSuggest(); closePreview(); render();
+  });
+  window.addEventListener("scroll", function () {
+    document.body.classList.toggle("scrolled", window.scrollY > 120);
+    fitSuggest();
+  }, { passive: true });
 
   // theme
   var themeBtn = $("#themeBtn");
@@ -866,7 +919,8 @@
   function syncTheme() {
     themeBtn.innerHTML = ic(isDark() ? "sun" : "moon");
     themeBtn.setAttribute("aria-label", isDark() ? "Switch to light mode" : "Switch to dark mode");
-    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = isDark() ? "#0b0e17" : "#4f46e5";
+    // Match the browser's toolbar to the page background.
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = isDark() ? "#0b0e17" : "#f6f7fb"; });
   }
   themeBtn.addEventListener("click", function () {
     var next = isDark() ? "light" : "dark";
@@ -876,13 +930,45 @@
   });
 
   // mobile nav drawer
+  // Opening it adds a history entry, so the phone's Back button/gesture closes the menu instead of leaving the page.
   var menuBtn = $("#menuBtn"), scrim = $("#scrim");
-  function closeNav() { document.body.classList.remove("nav-open"); scrim.hidden = true; menuBtn.setAttribute("aria-expanded", "false"); }
-  menuBtn.addEventListener("click", function () {
-    var open = !document.body.classList.contains("nav-open");
-    document.body.classList.toggle("nav-open", open); scrim.hidden = !open; menuBtn.setAttribute("aria-expanded", String(open));
-  });
+  function navIsOpen() { return document.body.classList.contains("nav-open"); }
+  function hideNav() {
+    if (!navIsOpen()) return;
+    document.body.classList.remove("nav-open"); scrim.hidden = true; menuBtn.setAttribute("aria-expanded", "false");
+  }
+  function popSilently() {
+    ignorePop = true;
+    setTimeout(function () { ignorePop = false; }, 600);
+    history.back();
+  }
+  function openNav() {
+    if (navIsOpen()) return;
+    closeSuggest();
+    document.body.classList.add("nav-open"); scrim.hidden = false; menuBtn.setAttribute("aria-expanded", "true");
+    try { history.pushState({ nav: true }, "", location.href); navPushed = true; } catch (e) { navPushed = false; }
+    setTimeout(function () { var b = sidebar.querySelector("[data-action=close-nav]"); if (b) b.focus({ preventScroll: true }); }, 60);
+  }
+  function closeNav() {
+    if (!navIsOpen()) return;
+    hideNav();
+    if (navPushed) { navPushed = false; popSilently(); }
+    menuBtn.focus({ preventScroll: true });
+  }
+  menuBtn.addEventListener("click", function () { if (navIsOpen()) closeNav(); else openNav(); });
   scrim.addEventListener("click", closeNav);
+  // swipe the menu to the left to close it
+  var swipe = null;
+  sidebar.addEventListener("touchstart", function (e) {
+    if (navIsOpen() && e.touches.length === 1) swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  }, { passive: true });
+  sidebar.addEventListener("touchmove", function (e) {
+    if (!swipe) return;
+    var dx = e.touches[0].clientX - swipe.x, dy = e.touches[0].clientY - swipe.y;
+    if (Math.abs(dy) > 30 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; }
+    if (dx < -60) { swipe = null; closeNav(); }
+  }, { passive: true });
+  sidebar.addEventListener("touchend", function () { swipe = null; }, { passive: true });
 
   /* ------------------------------------------------------------ boot */
   menuBtn.innerHTML = ic("menu");

@@ -5,12 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>MadAs Finder · Search every MadAsMaths PDF</title>
   <meta name="description" content="A fast, friendly way to find MadAsMaths booklets, IYGB practice papers, solutions and Project Maths lessons. Search with suggestions as you type and typo-tolerant matching.">
-  <meta name="theme-color" content="#4f46e5">
+  <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0e17" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-title" content="MadAs Finder">
+  <meta name="format-detection" content="telephone=no">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/style.css?v=1">
+  <link rel="stylesheet" href="assets/style.css?v=2">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { var t = localStorage.getItem("madas:theme"); if (t) document.documentElement.setAttribute("data-theme", JSON.parse(t)); } catch (e) {}
@@ -39,7 +45,7 @@
 
   <section class="hero" id="hero">
     <div class="hero-inner">
-      <p class="eyebrow"><span class="dot"></span><span><b id="heroCount">1,712</b> files from madasmaths.com, all searchable</span></p>
+      <p class="eyebrow"><span class="dot"></span><span><b id="heroCount">1,712</b> files<span class="hide-xs"> from madasmaths.com</span>, all searchable</span></p>
       <h1>Every MadAsMaths PDF, <br><span class="grad">one search away.</span></h1>
       <p class="lede">Booklets, IYGB practice papers with solutions, and Project Maths lessons. Suggestions appear as you type, and spelling mistakes are fine.</p>
     </div>
@@ -100,6 +106,6 @@
 
   <script src="data/catalog.js?v=1" defer></script>
   <script src="assets/search.js?v=1" defer></script>
-  <script src="assets/app.js?v=1" defer></script>
+  <script src="assets/app.js?v=2" defer></script>
 </body>
 </html>
