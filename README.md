@@ -23,8 +23,11 @@ file straight from madasmaths.com.
 - **"Coming soon" files flagged.** About 670 links on MadAsMaths are one-page "Coming soon" or
   "Solutions on request" placeholders. They're detected and marked, so you don't click through to nothing.
 - **Readable titles.** `m3_m5_s.h.m.pdf` becomes *Simple Harmonic Motion · M3 M5*.
+- **Works well on phones.** Large tap targets, a menu you can swipe away (the Back button closes it too),
+  suggestions that fit above the on-screen keyboard, and a compact layout for small and sideways screens.
+  Add it to your home screen and it gets its own app icon.
 - In-page PDF preview (desktop), saved/starred files, recently opened files, dark mode,
-  shareable URLs (`?q=…`, `?cat=…`), keyboard shortcut `/`, and a phone-friendly layout.
+  shareable URLs (`?q=…`, `?cat=…`) and the keyboard shortcut `/`.
 
 ## Run it locally
 
