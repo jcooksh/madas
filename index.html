@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MadAs Finder · Search every MadAsMaths PDF</title>
+  <meta name="description" content="A fast, friendly way to find MadAsMaths booklets, IYGB practice papers, solutions and Project Maths lessons. Search with suggestions as you type and typo-tolerant matching.">
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css?v=1">
+  <script>
+    // Apply the saved theme before first paint to avoid a flash.
+    try { var t = localStorage.getItem("madas:theme"); if (t) document.documentElement.setAttribute("data-theme", JSON.parse(t)); } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#view">Skip to results</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="icon-btn only-mobile" id="menuBtn" aria-label="Browse categories" aria-controls="sidebar" aria-expanded="false"></button>
+      <a class="brand" href="./" data-nav="home" aria-label="MadAs Finder home">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">MadAs<span>Finder</span></span>
+        <span class="brand-pill">unofficial</span>
+      </a>
+      <nav class="top-actions" aria-label="Site">
+        <a class="top-link hide-mobile" href="?cat=mp1" data-nav="cat" data-cat="mp1">Practice papers</a>
+        <a class="top-link hide-mobile" href="?cat=standard-integration" data-nav="cat" data-cat="standard-integration">Booklets</a>
+        <a class="top-link saved-link" href="?view=saved" data-nav="saved"><span class="ico-slot" data-icon="star"></span><span class="hide-mobile">Saved</span><span class="count-badge" id="savedCount" hidden>0</span></a>
+        <button class="icon-btn" id="themeBtn" aria-label="Toggle dark mode"></button>
+        <a class="icon-btn hide-mobile" href="https://madasmaths.com" target="_blank" rel="noopener" aria-label="Open the original MadAsMaths site" title="Original madasmaths.com"><span class="ico-slot" data-icon="external"></span></a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero" id="hero">
+    <div class="hero-inner">
+      <p class="eyebrow"><span class="dot"></span><span><b id="heroCount">1,712</b> files from madasmaths.com, all searchable</span></p>
+      <h1>Every MadAsMaths PDF, <br><span class="grad">one search away.</span></h1>
+      <p class="lede">Booklets, IYGB practice papers with solutions, and Project Maths lessons. Suggestions appear as you type, and spelling mistakes are fine.</p>
+    </div>
+  </section>
+
+  <div class="searchband" id="searchband">
+    <div class="searchband-inner">
+      <div class="search" id="search">
+        <span class="search-ico" data-icon="search" aria-hidden="true"></span>
+        <span class="scope" id="scope" hidden></span>
+        <input id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"
+               aria-label="Search MadAsMaths files" placeholder="Search topics, papers, booklets…" autocomplete="off"
+               autocapitalize="off" spellcheck="false" inputmode="search" enterkeyhint="search">
+        <button class="search-clear" id="clearBtn" aria-label="Clear search" hidden></button>
+        <kbd class="search-kbd hide-mobile" aria-hidden="true">/</kbd>
+        <div class="suggest" id="suggest" role="listbox" aria-label="Suggestions" hidden></div>
+      </div>
+    </div>
+  </div>
+  <div class="quickband"><div class="quick" id="quick" aria-label="Popular searches"></div></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Categories"></aside>
+    <div class="scrim" id="scrim" hidden></div>
+    <main class="content" id="view" tabindex="-1">
+      <div class="loading"><span class="spinner"></span> Loading catalogue…</div>
+    </main>
+  </div>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <p><strong>MadAs Finder</strong> is an unofficial index of <a href="https://madasmaths.com" target="_blank" rel="noopener">madasmaths.com</a>. All materials are © Trifon Madas and open straight from his site. Nothing is re-hosted here.</p>
+      <p class="muted">Project Maths presentations need a licence from the author for classroom teaching. Catalogue refreshed <span id="genDate"></span>. Spot a missing file? Re-run <code>scripts/crawl.py</code>.</p>
+    </div>
+  </footer>
+
+  <div class="drawer-wrap" id="drawer" hidden>
+    <div class="drawer-backdrop" data-action="close-preview"></div>
+    <section class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+      <header class="drawer-head">
+        <div class="drawer-titles">
+          <div class="drawer-crumb" id="drawerCrumb"></div>
+          <h2 id="drawerTitle"></h2>
+        </div>
+        <div class="drawer-actions">
+          <a class="btn btn-primary" id="drawerOpen" target="_blank" rel="noopener"><span data-icon="external"></span>Open</a>
+          <button class="icon-btn" data-action="close-preview" aria-label="Close preview"><span data-icon="x"></span></button>
+        </div>
+      </header>
+      <div class="drawer-tabs" id="drawerTabs" role="tablist"></div>
+      <div class="drawer-body" id="drawerBody"></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <noscript><p class="noscript">MadAs Finder needs JavaScript for search. You can still browse the original site at <a href="https://madasmaths.com">madasmaths.com</a>.</p></noscript>
+
+  <script src="data/catalog.js?v=1" defer></script>
+  <script src="assets/search.js?v=1" defer></script>
+  <script src="assets/app.js?v=1" defer></script>
+</body>
+</html>
