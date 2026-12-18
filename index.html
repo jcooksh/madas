@@ -13,7 +13,8 @@
   <link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="assets/style.css?v=3">
+  <link rel="stylesheet" href="assets/fonts/figtree.css">
+  <link rel="stylesheet" href="assets/style.css?v=4">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { var t = localStorage.getItem("madas:theme"); if (t) document.documentElement.setAttribute("data-theme", JSON.parse(t)); } catch (e) {}
@@ -39,35 +40,36 @@
     </div>
   </header>
 
-  <section class="hero" id="hero">
-    <div class="hero-inner">
-      <h1>Find any MadAsMaths booklet or practice paper</h1>
-      <p class="lede">An index of the <span id="heroCount">1,712</span> files on madasmaths.com, with each paper’s solutions and mark scheme beside it. Search a topic or a paper code such as <code>fp1 c</code>. Misspellings still find the file.</p>
-    </div>
-  </section>
-
-  <div class="searchband" id="searchband">
-    <div class="searchband-inner">
-      <div class="search" id="search">
-        <span class="search-ico" data-icon="search" aria-hidden="true"></span>
-        <span class="scope" id="scope" hidden></span>
-        <input id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"
-               aria-label="Search MadAsMaths files" placeholder="Search topics, papers, booklets…" autocomplete="off"
-               autocapitalize="off" spellcheck="false" inputmode="search" enterkeyhint="search">
-        <button class="search-clear" id="clearBtn" aria-label="Clear search" hidden></button>
-        <kbd class="search-kbd hide-mobile" aria-hidden="true">/</kbd>
-        <div class="suggest" id="suggest" role="listbox" aria-label="Suggestions" hidden></div>
-      </div>
-    </div>
-  </div>
-  <div class="quickband"><div class="quick" id="quick" aria-label="Popular searches"></div></div>
-
   <div class="layout">
     <aside class="sidebar" id="sidebar" aria-label="Categories"></aside>
     <div class="scrim" id="scrim" hidden></div>
-    <main class="content" id="view" tabindex="-1">
-      <p class="loading">Loading the catalogue…</p>
-    </main>
+    <div class="column">
+      <section class="hero" id="hero">
+        <div class="hero-inner">
+          <h1 class="ts-title">MadAsMaths booklets and practice papers</h1>
+          <p class="lede">Search <span id="heroCount">1,712</span> files from madasmaths.com by topic or paper code, such as <code>fp1 c</code>. Each paper has its solutions beside it.</p>
+        </div>
+      </section>
+
+      <div class="searchband" id="searchband">
+        <div class="searchband-inner">
+          <div class="search" id="search">
+            <span class="search-ico" data-icon="search" aria-hidden="true"></span>
+            <span class="scope" id="scope" hidden></span>
+            <input id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"
+                   aria-label="Search MadAsMaths files" placeholder="Search topics, papers, booklets…" autocomplete="off"
+                   autocapitalize="off" spellcheck="false" inputmode="search" enterkeyhint="search">
+            <button class="search-clear" id="clearBtn" aria-label="Clear search" hidden></button>
+            <kbd class="search-kbd hide-mobile" aria-hidden="true">/</kbd>
+            <div class="suggest" id="suggest" role="listbox" aria-label="Suggestions" hidden></div>
+          </div>
+        </div>
+      </div>
+      <div class="quickband"><div class="quick" id="quick" aria-label="Popular searches"></div></div>
+      <main class="content" id="view" tabindex="-1">
+        <p class="loading">Loading the catalogue…</p>
+      </main>
+    </div>
   </div>
 
   <footer class="footer">
@@ -101,6 +103,6 @@
 
   <script src="data/catalog.js?v=2" defer></script>
   <script src="assets/search.js?v=1" defer></script>
-  <script src="assets/app.js?v=3" defer></script>
+  <script src="assets/app.js?v=4" defer></script>
 </body>
 </html>

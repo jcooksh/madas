@@ -268,18 +268,7 @@
   }
   function rowsHTML(docs, ctx, opts) { return '<div class="rows">' + docs.map(function (d) { return rowHTML(d, ctx, opts); }).join("") + "</div>"; }
 
-  function paperHTML(doc) {
-    var it = doc.item, key = keyOf(it);
-    var facts = (it.tags || []).join(", ");
-    var actions = doc.avail ? fileBtns(doc, true) : '<span class="btn sm disabled">Not published yet</span>';
-    return '<div class="paper' + (doc.avail ? "" : " unavail") + '" data-key="' + esc(key) + '">' +
-      '<span class="paper-letter" aria-hidden="true">' + esc(it.l) + "</span>" +
-      '<div class="paper-info"><h3 class="paper-name"><button data-action="preview" data-key="' + esc(key) + '">' + esc(it.t) + "</button></h3>" +
-      (facts ? '<p class="paper-facts">' + esc(facts) + "</p>" : "") + "</div>" +
-      '<div class="paper-actions">' + actions + "</div>" + starBtn(key, true) + "</div>";
-  }
-
-  // The A–Z strip: one letter per paper in a module, published ones as links.
+  // Papers by letter for one module.
   var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
   var lettersByCat = {};
   function papersOf(cid) {
@@ -290,14 +279,68 @@
     }
     return lettersByCat[cid];
   }
-  function stripHTML(c) {
-    var m = papersOf(c.id);
-    return '<ol class="strip" aria-label="' + esc(c.n) + ' papers A to Z">' + LETTERS.map(function (L) {
-      var d = m[L];
-      if (!d) return '<li><span class="gap" aria-hidden="true">' + L + "</span></li>";
-      if (!d.avail) return '<li><span class="unpub" title="' + esc(d.item.t) + ' is not published yet">' + L + '<span class="sr">, not published yet</span></span></li>';
-      return '<li><a href="?cat=' + c.id + '" data-nav="cat" data-cat="' + c.id + '" data-focus="' + esc(keyOf(d.item)) + '" title="' + esc(d.item.t) + '"><span class="sr">Paper </span>' + L + "</a></li>";
-    }).join("") + "</ol>";
+  function letterCell(c, L) {
+    var d = papersOf(c.id)[L];
+    if (!d) return '<td class="l"><span class="sr">none</span></td>';
+    if (!d.avail) return '<td class="l"><span class="unpub" title="' + esc(d.item.t) + ' is not published yet">' + L + '<span class="sr"> not published</span></span></td>';
+    return '<td class="l"><a href="?cat=' + c.id + '" data-nav="cat" data-cat="' + c.id + '" data-focus="' + esc(keyOf(d.item)) + '" title="' + esc(d.item.t) + '" aria-label="' + esc(d.item.t) + '">' + L + "</a></td>";
+  }
+
+  // Home: every module as one row of a table, letters A to Z across.
+  var paperGroup = store.get("paperGroup", "all");
+  function ledgerHTML() {
+    var groups = groupsOf("papers");
+    if (!groups.some(function (g) { return g.g === paperGroup; })) paperGroup = "all";
+    var shown = paperGroup === "all" ? groups : groups.filter(function (g) { return g.g === paperGroup; });
+    var mods = 0, listed = 0, pub = 0;
+    var body = shown.map(function (g) {
+      return "<tbody>" + (paperGroup === "all" ? '<tr class="group-row"><th scope="rowgroup" colspan="28">' + esc(g.g) + "</th></tr>" : "") +
+        g.cats.map(function (c) {
+          mods++; listed += c.count; pub += c.avail;
+          return '<tr><th scope="row"><a class="module-name" href="?cat=' + c.id + '" data-nav="cat" data-cat="' + c.id + '">' + esc(c.n) + "</a>" +
+            '<span class="module-sub">' + esc(SUB[c.id] || "") + "</span></th>" +
+            '<td data-number>' + c.avail + '<span class="of">/' + c.count + "</span></td>" +
+            LETTERS.map(function (L) { return letterCell(c, L); }).join("") + "</tr>";
+        }).join("") + "</tbody>";
+    }).join("");
+    var tool = function (val, label) {
+      return '<button class="tool" data-action="paper-group" data-group="' + esc(val) + '" aria-pressed="' + (paperGroup === val) + '">' + esc(label) + "</button>";
+    };
+    return '<section class="ledger" aria-labelledby="papersTitle">' +
+      '<h2 class="title ts-title" id="papersTitle">IYGB practice papers</h2>' +
+      '<div class="tools" role="group" aria-label="Show modules from">' + tool("all", "All") +
+      groups.map(function (g) { return tool(g.g, g.g); }).join("") + "</div>" +
+      '<div class="work" role="region" aria-labelledby="papersTitle" tabindex="0"><table>' +
+      '<caption class="sr">Practice papers A to Z for each module. Linked letters are published; the others are listed on MadAsMaths but not online yet.</caption>' +
+      '<thead><tr><th scope="col">Module</th><th scope="col" data-number>Online</th><th scope="colgroup" colspan="26" class="az">Papers A to Z</th></tr></thead>' +
+      body + "</table></div>" +
+      '<p class="ledger-scope">' + plural(mods, "module") + ": " + fmtNum(pub) + " of " + fmtNum(listed) + " papers are online." + (pub < listed ? " Grey letters are listed on MadAsMaths but not published yet." : "") + "</p></section>";
+  }
+
+  // Module page: one row per paper, its files in columns.
+  function paperTable(c, docs) {
+    var labels = [];
+    docs.forEach(function (d) { d.item.f.forEach(function (f) { if (labels.indexOf(f[0]) < 0) labels.push(f[0]); }); });
+    var rows = docs.map(function (d) {
+      var it = d.item, key = keyOf(it), firstAvail = it.f.findIndex(function (x) { return !x[3]; });
+      var cells;
+      if (!d.avail) cells = '<td class="na" colspan="' + labels.length + '">Not published yet</td>';
+      else cells = labels.map(function (lab) {
+        var i = it.f.findIndex(function (f) { return f[0] === lab; }), f = it.f[i];
+        if (!f) return "<td></td>";
+        if (f[3] === 1) return '<td class="na">Not published</td>';
+        if (f[3] === 2) return '<td class="na">On request</td>';
+        return '<td><a class="btn sm' + (i === firstAvail ? " btn-primary" : "") + '" href="' + esc(fileUrl(f)) + '" target="_blank" rel="noopener" data-open="' + esc(key) +
+          '" aria-label="' + esc(it.t + ", " + lab.toLowerCase() + " (" + extOf(f).toUpperCase() + (f[2] ? ", " + fmtSize(f[2]) : "") + ")") + '">' + esc(lab) + "</a></td>";
+      }).join("");
+      return '<tr data-key="' + esc(key) + '"' + (d.avail ? "" : ' class="unavail"') + '><th scope="row"><span class="letter" aria-hidden="true">' + esc(it.l) + "</span>" +
+        '<span class="sr">' + esc(it.t) + "</span>" + (it.tags && it.tags.length ? '<span class="diff">' + esc(it.tags.join(", ")) + "</span>" : "") + "</th>" +
+        cells + '<td class="act">' + (d.avail && canPreview(d) ? '<button class="icon-btn hide-mobile" data-action="preview" data-key="' + esc(key) + '" aria-label="Preview ' + esc(it.t) + '" title="Preview">' + ic("eye") + "</button>" : "") +
+        starBtn(key, true) + "</td></tr>";
+    }).join("");
+    return '<div class="work" role="region" aria-label="' + esc(c.full) + '" tabindex="0"><table class="mod-table">' +
+      '<thead class="sr"><tr><th scope="col">Paper</th>' + labels.map(function (l) { return '<th scope="col">' + esc(l) + "</th>"; }).join("") + '<th scope="col">Preview and save</th></tr></thead>' +
+      "<tbody>" + rows + "</tbody></table></div>";
   }
 
   /* ------------------------------------------------------------ sidebar */
@@ -380,33 +423,24 @@
     var h = "";
     var openedDocs = opened.map(function (k) { return itemByKey.get(k); }).filter(Boolean).slice(0, 5);
     if (openedDocs.length) {
-      h += '<section class="block"><div class="block-head"><h2>Recently opened</h2>' +
+      h += '<section class="block"><div class="block-head"><h2 class="ts-title">Recently opened</h2>' +
         '<button class="link" data-action="clear-opened">Clear</button></div>' + rowsHTML(openedDocs, null) + "</section>";
     }
     if (saved.size) {
       var sv = Array.from(saved).map(function (k) { return itemByKey.get(k); }).filter(Boolean);
-      h += '<section class="block"><div class="block-head"><h2>Saved</h2>' +
+      h += '<section class="block"><div class="block-head"><h2 class="ts-title">Saved</h2>' +
         (sv.length > 4 ? '<a href="?view=saved" data-nav="saved">All ' + sv.length + " saved files</a>" : "") + "</div>" + rowsHTML(sv.slice(0, 4), null) + "</section>";
     }
 
-    // practice papers: each module as its A–Z strip
-    h += '<section class="block"><div class="block-head"><h2>IYGB practice papers</h2></div>' +
-      '<p class="block-note">Papers A to Z for each module. Letters in grey are listed on MadAsMaths but not published yet.</p>';
-    groupsOf("papers").forEach(function (g) {
-      h += '<h3 class="group-title">' + esc(g.g) + '</h3><ul class="modules">' + g.cats.map(function (c) {
-        return '<li class="module"><div class="module-head"><a class="module-name" href="?cat=' + c.id + '" data-nav="cat" data-cat="' + c.id + '">' + esc(c.n) + "</a>" +
-          '<span class="module-count">' + c.avail + " of " + c.count + '</span><span class="module-sub">' + esc(SUB[c.id] || "") + "</span></div>" + stripHTML(c) + "</li>";
-      }).join("") + "</ul>";
-    });
-    h += "</section>";
+    h += ledgerHTML();
 
-    h += '<section class="block"><div class="block-head"><h2>Maths booklets</h2></div><p class="block-note">' + esc(secById.booklets.desc) + "</p>" + linkList("booklets") + "</section>";
+    h += '<section class="block"><div class="block-head"><h2 class="ts-title">Maths booklets</h2></div><p class="block-note">' + esc(secById.booklets.desc) + "</p>" + linkList("booklets") + "</section>";
 
     var recent = D.items.filter(function (d) { return d.avail && d.item.m && d.section !== "papers"; })
       .sort(function (a, b) { return a.item.m < b.item.m ? 1 : a.item.m > b.item.m ? -1 : a.idx - b.idx; }).slice(0, 6);
-    h += '<section class="block"><div class="block-head"><h2>Booklets updated most recently</h2></div>' + rowsHTML(recent, null, { showDate: true }) + "</section>";
+    h += '<section class="block"><div class="block-head"><h2 class="ts-title">Booklets updated most recently</h2></div>' + rowsHTML(recent, null, { showDate: true }) + "</section>";
 
-    h += '<section class="block"><div class="block-head"><h2>Project Maths</h2></div><p class="block-note">' + esc(secById.project.desc) + "</p>" + linkList("project") + "</section>";
+    h += '<section class="block"><div class="block-head"><h2 class="ts-title">Project Maths</h2></div><p class="block-note">' + esc(secById.project.desc) + "</p>" + linkList("project") + "</section>";
     view.innerHTML = h;
   }
 
@@ -436,12 +470,11 @@
     if (c.id === "temporary") unit = "file";
     var h = '<header class="cat-head"><nav class="crumbs" aria-label="Breadcrumb"><a href="./" data-nav="home">Home</a>' + ic("chev") +
       "<span>" + esc(sec.name) + "</span>" + (c.g && c.g !== c.n ? ic("chev") + "<span>" + esc(c.g) + "</span>" : "") + "</nav>" +
-      "<h1>" + esc(c.full) + "</h1><p>" + esc(c.d) + "</p>";
+      '<h1 class="ts-title">' + esc(c.full) + "</h1><p>" + esc(c.d) + "</p>";
     var facts = plural(c.count, unit);
     if (c.avail < c.count) facts += ", " + c.avail + " published";
     if (c.diffNote) facts += ". A to R are standard, S and T very hard, U to Z hard";
     h += '<p class="cat-meta">' + esc(facts) + '. <a href="https://madasmaths.com/' + esc(c.page) + '" target="_blank" rel="noopener">Open the MadAsMaths page</a></p>';
-    if (c.s === "papers" && papersOf(c.id).A) h += stripHTML(c);
     return h + "</header>";
   }
 
@@ -451,9 +484,9 @@
     var h = catHeader(c);
     if (c.s === "papers") {
       var nSoon = docs.filter(function (d) { return !d.avail; }).length;
-      if (nSoon) h += '<div class="toolbar"><label class="check"><input type="checkbox" data-action="hide-soon"' + (hideSoonPapers ? " checked" : "") + "> Hide the " + nSoon + " unpublished papers</label></div>";
       var show = hideSoonPapers ? docs.filter(function (d) { return d.avail; }) : docs;
-      h += '<div class="papers">' + show.map(paperHTML).join("") + "</div>";
+      h += '<section class="ledger mod-ledger">' + (nSoon ? '<div class="tools"><label class="check"><input type="checkbox" data-action="hide-soon"' + (hideSoonPapers ? " checked" : "") +
+        "> Hide the " + nSoon + " unpublished papers</label></div>" : "") + paperTable(c, show) + "</section>";
     } else {
       h += rowsHTML(docs, null, { hideCat: true });
     }
@@ -463,7 +496,7 @@
   function renderSaved() {
     var docs = Array.from(saved).map(function (k) { return itemByKey.get(k); }).filter(Boolean);
     var h = '<header class="cat-head"><nav class="crumbs"><a href="./" data-nav="home">Home</a>' + ic("chev") + "<span>Saved</span></nav>" +
-      "<h1>Saved files</h1><p>Files you starred. They’re kept in this browser only.</p>" +
+      '<h1 class="ts-title">Saved files</h1><p>Files you starred. They’re kept in this browser only.</p>' +
       (docs.length ? '<p class="cat-meta">' + plural(docs.length, "file") + ' <button class="link" data-action="clear-saved">Remove all</button></p>' : "") + "</header>";
     if (!docs.length) h += emptyHTML("Nothing saved yet", "Tap the star next to a file to keep it here.");
     else h += rowsHTML(docs, null);
@@ -869,6 +902,10 @@
     else if (act === "unscope") unscope();
     else if (act === "focus") { input.focus(); }
     else if (act === "close-nav") closeNav();
+    else if (act === "paper-group") {
+      paperGroup = a.getAttribute("data-group"); store.set("paperGroup", paperGroup); render();
+      var again = view.querySelector('[data-action="paper-group"][aria-pressed="true"]'); if (again) again.focus({ preventScroll: true });
+    }
     else if (act === "clear-opened") { opened = []; store.set("opened", opened); render(); }
     else if (act === "clear-saved") { if (confirm("Remove all saved files?")) { saved.clear(); store.set("saved", []); render(); } }
   });

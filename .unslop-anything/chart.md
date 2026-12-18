@@ -13,8 +13,8 @@ A Level and Further Maths students revising, often on a phone between questions;
 
 ## Brand
 - Color: none. Black ink on white; the only colour is the yellow search-match highlight
-- Type: system sans for text, system serif (ui-serif, Georgia) for page and section headings, system mono for paper letters
-- Keep: the A–Z paper strip is the product's signature
+- Type: Figtree (bundled in assets/fonts, OFL) everywhere: titles at weight 560, menus at 480. No serif (taste-skill: serif only for a supplied identity)
+- Keep: the A–Z paper table (modules pinned on the left, letters across, published letters as links) is the product's signature. Layout direction from taste-skill: ledger-room, 2026-12-18
 - Style: monochrome, 2026-12-17 (no brand colour, so the accent is the text colour)
 
 ## Accepted
