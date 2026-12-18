@@ -269,9 +269,9 @@ body.compact .quickband { display: none; }
 .check input { width: 16px; height: 16px; margin: 0; }
 
 /* ---------- ledgers: modules on the home page, papers on a module page ---------- */
-.ledger { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title tools" "work work" "scope scope"; gap: 10px 24px; align-items: center; margin-top: 40px; }
+.ledger { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "title tools" "work work" "scope scope"; gap: 10px 24px; align-items: center; margin-top: 40px; }
 .ledger > * { min-width: 0; }
-.ledger > .title { grid-area: title; margin: 0; font-size: 21px; font-weight: 560; letter-spacing: -.01em; }
+.ledger > .title { grid-area: title; white-space: nowrap; margin: 0; font-size: 21px; font-weight: 560; letter-spacing: -.01em; }
 .ledger > .tools { grid-area: tools; display: flex; flex-wrap: wrap; gap: 4px; justify-content: end; }
 .ledger > .work { grid-area: work; position: relative; overflow-x: auto; container-type: inline-size; font-variant-numeric: tabular-nums; border-top: 1px solid var(--line); }
 .ledger > .work:focus-visible { outline-offset: 4px; }
